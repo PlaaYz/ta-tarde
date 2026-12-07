@@ -4,7 +4,7 @@
 
 Ele acha que anda dormindo mal e quer entender o porquê. O app registra o sono automaticamente, coleta um check-in rápido de manhã e, depois de algumas semanas, mostra quais hábitos estão ligados às noites ruins. Não pode pesar na bateria durante a noite.
 
-Aparelho alvo: Samsung Galaxy A14 com One UI 7 / Android 15 (última atualização grande do aparelho). A variante (SM-A145 4G ou SM-A146 5G) ainda não foi confirmada, e o design funciona nas duas.
+Aparelho alvo: Samsung Galaxy A14 5G (SM-A146M) com One UI 7 / Android 15 (última atualização grande do aparelho). Tem acelerômetro, giroscópio, proximidade e sensor de luz, então a Sleep API tem os dois sinais que usa (movimento e luz).
 
 ## Objetivos
 
@@ -34,12 +34,12 @@ Aparelho alvo: Samsung Galaxy A14 com One UI 7 / Android 15 (última atualizaç�
 - Permissão em tempo de execução `ACTIVITY_RECOGNITION`.
 - A inscrição na Sleep API se perde quando o celular reinicia: reinscrever no `BOOT_COMPLETED`, ao atualizar o app e sempre que ele abrir.
 - `SleepSegmentEvent` pode chegar com até ~1 dia de atraso. `SleepClassifyEvent` chega a cada ~10 min, com confiança 0–100, movimento 1–6 e luz 1–6.
-- O A14 4G pode não ter sensor de luz, o que deve piorar a precisão. Por isso a correção manual é obrigatória e não um extra.
+- A detecção da Sleep API erra às vezes (celular longe da cama, luz acesa). Por isso a correção manual é obrigatória e não um extra.
 - A Samsung mata processos em segundo plano. O onboarding pede para colocar o app em "Nunca suspender" (Bateria > Limites de uso em segundo plano) abrindo essa tela direto, e explica o motivo.
 
 ## Abordagens consideradas
 
-1. **Sleep API + diário de manhã** — escolhida. Gasto quase zero, porque quem detecta é o Play Services. Não mostra fases e pode errar no 4G sem sensor de luz, compensado pela edição manual.
+1. **Sleep API + diário de manhã** — escolhida. Gasto quase zero, porque quem detecta é o Play Services. Não mostra fases e erra às vezes, compensado pela edição manual.
 2. Sensores próprios + microfone — descartada. Serviço em primeiro plano a noite inteira (5–10% de bateria), luta contra o sistema de suspensão da Samsung e vai contra a exigência de bateria.
 3. Só diário — descartada. Zero bateria, mas depende de memória e chute de horário, e os dados ficam ruins.
 
