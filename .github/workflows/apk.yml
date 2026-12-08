@@ -36,9 +36,17 @@ jobs:
           } > keystore.properties
 
       - name: Test and build
-        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
+        run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Name the APKs
+        run: |
+          mkdir out
+          cp app/build/outputs/apk/release/app-release.apk out/sono.apk
+          cp faxina/build/outputs/apk/release/faxina-release.apk out/faxina.apk
+          cp habitos/build/outputs/apk/release/habitos-release.apk out/habitos.apk
+          cp bateria/build/outputs/apk/release/bateria-release.apk out/bateria.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: sono-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: apks
+          path: out/*.apk

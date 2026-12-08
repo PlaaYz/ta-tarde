@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.tatarde.faxina"
-        minSdk = 29
+        minSdk = 30 // all-files access exists from Android 11
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
