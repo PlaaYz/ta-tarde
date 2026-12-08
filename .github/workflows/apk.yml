@@ -1,0 +1,44 @@
+name: APK
+
+on:
+  push:
+    paths-ignore: ["docs/**", "*.md"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SONO_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SONO_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secrets SONO_KEYSTORE_B64 / SONO_KEYSTORE_PASSWORD not set"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sono.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/sono.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=sono"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > keystore.properties
+
+      - name: Test and build
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sono-apk
+          path: app/build/outputs/apk/release/app-release.apk
