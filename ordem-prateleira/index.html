@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ordem da prateleira</title>
+<meta name="claude:search" content="Ferramenta de celular para conferir se os produtos de uma prateleira estão em ordem alfabética. A pessoa fotografa a prateleira, a IA lê os nomes das caixas e a página marca na foto quais itens estão fora do lugar e onde deveriam ficar. Parecida com um conferente de estoque ou checklist de inventário.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clínico, rápido, uma mão segurando o celular no estoque
+   IDEA: a etiqueta de gôndola da farmácia, branca, com faixa de cor e nome em negrito
+   PICTURE: a própria foto da prateleira com os itens circulados
+   COLOUR and TYPE: branco, verde-farmácia #0a6b4f, vermelho #d62828 só para erro; Archivo
+   LAYOUT: uma coluna, botão grande em cima, foto, depois lista por prateleira */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f7,#0f1714);--card:light-dark(#fff,#16211d);--ink:light-dark(#10201a,#e6efeb);--mut:light-dark(#5a6b64,#9db0a8);--line:light-dark(#dfe6e3,#26352f);--g:#0a6b4f;--g2:light-dark(#e3f3ec,#163a2e);--r:#d62828;--r2:light-dark(#fde8e8,#3a1717)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:16px max(4vw,14px) 48px}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:6px 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 16px}
+.shoot{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border:0;border-radius:14px;background:var(--g);color:#fff;font:800 20px Archivo,sans-serif;cursor:pointer}
+.shoot:focus-visible,button:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid #f4a51c;outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.ghost{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:600 15px Archivo,sans-serif;cursor:pointer;padding:0 12px}
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;color:var(--mut);min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--g)}
+.status{margin:16px 0 0;padding:14px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:none}
+.status.on{display:block}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:30%;background:var(--g);animation:slide 1.2s ease-in-out infinite alternate}
+@keyframes slide{from{margin-left:0}to{margin-left:70%}}
+@media(prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
+.photo{position:relative;margin-top:16px;border-radius:14px;overflow:hidden;background:#000;display:none}
+.photo.on{display:block}
+.photo img{display:block;width:100%;height:auto}
+.photo svg{position:absolute;inset:0;width:100%;height:100%}
+.verdict{margin-top:16px;padding:16px;border-radius:14px;font-weight:800;font-size:20px;line-height:1.2;display:none}
+.verdict.on{display:block}.verdict.ok{background:var(--g2);color:var(--g)}.verdict.bad{background:var(--r2);color:var(--r)}
+.verdict small{display:block;font-weight:400;font-size:15px;color:var(--ink);margin-top:6px}
+.fix{list-style:none;padding:0;margin:12px 0 0}
+.fix li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--r);border-radius:10px;padding:12px 14px;margin-top:8px}
+.fix b{font-size:18px}.fix span{display:block;color:var(--mut);font-size:15px}
+.n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--r);color:#fff;font-size:14px;font-weight:800;margin-right:8px;vertical-align:2px}
+h2{font-size:20px;margin:28px 0 8px}
+.shelf{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.shelf p{margin:0 0 6px;font-size:13px;color:var(--mut);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 10px;border-radius:8px;background:var(--g2);font-size:15px;white-space:nowrap}
+.chip.bad{background:var(--r);color:#fff;font-weight:600}
+.chip.unk{background:transparent;border:1px dashed var(--mut);color:var(--mut)}
+details{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:160px;font:16px/1.4 Archivo,sans-serif;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);margin:6px 0 10px}
+.note{font-size:13px;color:var(--mut)}
+.err{color:var(--r);font-weight:600}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Ordem da prateleira</h1>
+  <p class="sub">Fotografe uma prateleira de frente. Os itens fora da ordem alfabética aparecem circulados em vermelho.</p>
+
+  <label class="shoot" for="cam">Fotografar prateleira</label>
+  <input id="cam" type="file" accept="image/*" capture="environment">
+  <div class="row">
+    <label class="ghost" for="gal" style="display:flex;align-items:center;justify-content:center">Escolher da galeria</label>
+    <input id="gal" type="file" accept="image/*">
+    <button class="ghost" id="again" type="button" hidden>Analisar de novo</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="cont"> <span id="contTxt">Continua da foto anterior</span></label>
+
+  <div class="status" id="status"></div>
+  <div class="verdict" id="verdict"></div>
+  <ol class="fix" id="fix"></ol>
+  <div class="photo" id="photo"><img id="img" alt="Foto da prateleira"><svg id="ov" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+  <div id="shelves"></div>
+
+  <details>
+    <summary>Lista de produtos (opcional)</summary>
+    <p class="note">Cole os nomes comerciais, um por linha. A leitura usa essa lista para corrigir nomes mal lidos. Fica salva só neste celular.</p>
+    <textarea id="list" placeholder="Ursacol&#10;Utrogestan&#10;Vagifem&#10;Valerimed"></textarea>
+  </details>
+  <p class="note">A ordem ignora acento e maiúsculas. Itens iguais lado a lado contam como um grupo.</p>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const coll = new Intl.Collator('pt-BR', {sensitivity: 'base', numeric: true, ignorePunctuation: true});
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} }
+};
+let sample = null, lastBlob = null, busy = false;
+
+$('list').value = store.get('op.list') || '';
+$('list').addEventListener('input', () => store.set('op.list', $('list').value));
+const prevLast = () => store.get('op.last') || '';
+function showPrev(){
+  const p = prevLast();
+  $('contTxt').textContent = p ? `Continua da foto anterior (terminou em ${p})` : 'Continua da foto anterior';
+  $('cont').disabled = !p;
+  if (!p) $('cont').checked = false;
+}
+showPrev();
+
+const sampleReady = (async () => {
+  try { sample = await window.claude?.use('sample'); } catch { sample = null; }
+  return sample;
+})();
+
+function status(html, loading){
+  $('status').className = 'status on';
+  $('status').innerHTML = html + (loading ? '<div class="bar"><i></i></div>' : '');
+}
+
+async function shrink(file){
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const max = 2000, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+}
+
+function prompt(){
+  const list = $('list').value.split('\n').map(s => s.trim()).filter(Boolean);
+  return `Você está conferindo uma prateleira de farmácia. Na foto anexa, leia o NOME COMERCIAL (marca) de cada produto, não o princípio ativo.
+Percorra cada prateleira (fileira horizontal) de cima para baixo, e dentro dela da esquerda para a direita.
+Caixas idênticas empilhadas ou lado a lado formam UM grupo. Liste cada grupo uma vez, na posição em que aparece.
+Ignore prateleiras cortadas na borda da foto em que não dá para ler quase nada.
+Para cada grupo dê x e y do centro, como fração da largura e da altura da foto (0 a 1).
+Se não conseguir ler o nome, use "?" e descreva a caixa em "desc".
+${list.length ? 'Os nomes possíveis são estes; use a grafia desta lista quando o produto corresponder:\n' + list.join('\n') + '\n' : ''}Responda só com JSON neste formato:
+{"prateleiras":[{"itens":[{"nome":"Ursacol","x":0.12,"y":0.55,"desc":""}]}]}`;
+}
+
+async function run(blob){
+  if (busy) return;
+  busy = true; lastBlob = blob;
+  $('again').hidden = true;
+  $('verdict').className = 'verdict'; $('fix').innerHTML = ''; $('shelves').innerHTML = ''; $('ov').innerHTML = '';
+  $('img').src = URL.createObjectURL(blob); $('photo').className = 'photo on';
+  status('Lendo os nomes das caixas…', true);
+  const s = await sampleReady;
+  if (!s) { status('<span class="err">A leitura por IA não está disponível nesta visualização. Abra o link no app do Claude ou no navegador com sua conta.</span>'); busy = false; return; }
+  try {
+    const lim = await s.limits?.();
+    if (lim && !lim.images) throw {message: 'Esta conta não permite enviar imagens para a IA.'};
+    const out = await s.json(prompt(), {images: [blob], modelTier: 'complex'});
+    render(out);
+  } catch (e) {
+    const msg = e?.code === 'rate_limited' ? 'Muitas leituras seguidas. Espere um minuto e toque em Analisar de novo.'
+      : e?.code === 'not_granted' ? 'Permissão para usar o Claude negada.'
+      : (e?.message || 'Não consegui ler a foto.');
+    status(`<span class="err">${esc(msg)}</span>`);
+  }
+  $('again').hidden = false;
+  busy = false;
+}
+
+// itens que precisam mudar = os que ficam fora da maior sequência já em ordem
+function misplaced(names){
+  const n = names.length, len = Array(n).fill(1), prev = Array(n).fill(-1);
+  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++)
+    if (coll.compare(names[j], names[i]) <= 0 && len[j] + 1 > len[i]) { len[i] = len[j] + 1; prev[i] = j; }
+  let best = 0; for (let i = 1; i < n; i++) if (len[i] >= len[best]) best = i;
+  const keep = new Set(); for (let i = n ? best : -1; i >= 0; i = prev[i]) keep.add(i);
+  return keep;
+}
+
+function render(out){
+  const shelves = (out?.prateleiras || []).map(p => (p.itens || []).map(it => ({
+    nome: String(it.nome ?? '?').trim() || '?', x: +it.x, y: +it.y, desc: String(it.desc || '')
+  }))).filter(p => p.length);
+  if (!shelves.length) { status('<span class="err">Não encontrei produtos na foto. Tente de mais perto e de frente.</span>'); return; }
+
+  const flat = [];
+  shelves.forEach((p, si) => p.forEach(it => { it.shelf = si; if (it.nome !== '?') flat.push(it); }));
+  const anchor = $('cont').checked && prevLast() ? prevLast() : '';
+  const names = (anchor ? [anchor] : []).concat(flat.map(i => i.nome));
+  const keep = misplaced(names);
+  const off = anchor ? 1 : 0;
+  if (anchor && !keep.has(0)) { // a âncora não pode ser a errada: refaz sem ela forçando tudo depois dela
+    names.forEach((nm, i) => { if (i && coll.compare(nm, anchor) < 0) keep.delete(i); });
+  }
+  flat.forEach((it, i) => it.bad = !keep.has(i + off));
+
+  const good = [anchor ? {nome: anchor} : null, ...flat.filter(i => !i.bad)].filter(Boolean);
+  const where = it => {
+    let before = null, after = null;
+    for (const g of good) { if (coll.compare(g.nome, it.nome) <= 0) before = g; else { after = g; break; } }
+    if (!before) return `vai antes de ${after.nome}`;
+    if (!after) return `vai depois de ${before.nome}`;
+    return `vai entre ${before.nome} e ${after.nome}`;
+  };
+
+  const bad = flat.filter(i => i.bad);
+  bad.forEach((it, k) => it.n = k + 1);
+  const unk = shelves.flat().filter(i => i.nome === '?').length;
+  $('status').className = 'status';
+  $('verdict').className = 'verdict on ' + (bad.length ? 'bad' : 'ok');
+  $('verdict').innerHTML = (bad.length ? `${bad.length} fora de ordem` : 'Tudo em ordem')
+    + `<small>${flat.length} grupos lidos em ${shelves.length} prateleira${shelves.length > 1 ? 's' : ''}${unk ? ` · ${unk} sem nome legível` : ''}</small>`;
+  $('fix').innerHTML = bad.map(it => `<li><b><span class="n">${it.n}</span>${esc(it.nome)}</b><span>Prateleira ${it.shelf + 1} · ${esc(where(it))}</span></li>`).join('');
+
+  const ok = v => Number.isFinite(v) && v >= 0 && v <= 1;
+  const marks = shelves.flat().filter(i => ok(i.x) && ok(i.y)).map(i => {
+    const x = (i.x * 100).toFixed(2), y = (i.y * 100).toFixed(2);
+    if (i.bad) return `<ellipse cx="${x}" cy="${y}" rx="5" ry="4" fill="none" stroke="#d62828" stroke-width="0.9"/><ellipse cx="${x}" cy="${y}" rx="5" ry="4" fill="none" stroke="#fff" stroke-width="0.3" stroke-dasharray="1 1"/>`;
+    if (i.nome === '?') return `<circle cx="${x}" cy="${y}" r="1.4" fill="#f4a51c" stroke="#fff" stroke-width="0.3"/>`;
+    return `<circle cx="${x}" cy="${y}" r="1" fill="#0a6b4f" stroke="#fff" stroke-width="0.3"/>`;
+  }).join('');
+  $('ov').innerHTML = marks;
+  // números dos itens errados por cima da foto
+  $('photo').querySelectorAll('.tag').forEach(t => t.remove());
+  bad.filter(i => ok(i.x) && ok(i.y)).forEach(i => {
+    const t = document.createElement('span');
+    t.className = 'n tag'; t.textContent = i.n;
+    t.style.cssText = `position:absolute;left:calc(${i.x * 100}% - 13px);top:calc(${Math.max(0, i.y * 100 - 9)}% - 13px)`;
+    $('photo').appendChild(t);
+  });
+
+  $('shelves').innerHTML = '<h2>O que foi lido</h2>' + shelves.map((p, si) => `<div class="shelf"><p>Prateleira ${si + 1}</p><div class="chips">${
+    p.map(i => i.nome === '?' ? `<span class="chip unk" title="${esc(i.desc)}">? ${esc(i.desc).slice(0, 30)}</span>`
+      : `<span class="chip${i.bad ? ' bad' : ''}">${i.bad ? i.n + ' · ' : ''}${esc(i.nome)}</span>`).join('')
+  }</div></div>`).join('');
+
+  if (flat.length) store.set('op.last', flat[flat.length - 1].nome);
+  showPrev();
+}
+
+async function pick(e){
+  const f = e.target.files?.[0]; e.target.value = '';
+  if (!f) return;
+  try { run(await shrink(f)); } catch { status('<span class="err">Não consegui abrir essa imagem.</span>'); }
+}
+$('cam').addEventListener('change', pick);
+$('gal').addEventListener('change', pick);
+$('again').addEventListener('click', () => lastBlob && run(lastBlob));
+}
+</script>
+</body>
+</html>
